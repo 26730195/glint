@@ -17,6 +17,8 @@ export interface HistoryEntry {
 }
 
 export interface HistoryStore {
+  enabled(): boolean;
+  setEnabled(on: boolean): void;
   list(): HistoryEntry[];
   get(id: string): HistoryEntry | null;
   record(item: { id: string; path: string; filename: string }, now?: number): void;
@@ -29,6 +31,7 @@ export interface HistoryStore {
 }
 
 export const HISTORY_STORAGE_KEY = "glint.history.v1";
+export const HISTORY_ENABLED_STORAGE_KEY = "glint.historyEnabled.v1";
 /** Enough for several rows of "Continue watching" without becoming a log. */
 export const MAX_HISTORY = 60;
 
@@ -38,13 +41,21 @@ export function createHistoryStore(
   storage: HistoryStorage,
   key = HISTORY_STORAGE_KEY,
 ): HistoryStore {
-  let entries = read(storage, key);
+  let enabled = readEnabled(storage);
+  let entries = enabled ? read(storage, key) : [];
+  if (!enabled) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // Storage can be full or unavailable. Playback still works.
+    }
+  }
   const listeners = new Set<() => void>();
 
   const commit = (next: HistoryEntry[]) => {
     entries = sortByRecent(next).slice(0, MAX_HISTORY);
     try {
-      if (entries.length === 0) storage.removeItem(key);
+      if (!enabled || entries.length === 0) storage.removeItem(key);
       else storage.setItem(key, JSON.stringify(entries));
     } catch {
       // Storage can be full or unavailable. History is a convenience.
@@ -53,10 +64,22 @@ export function createHistoryStore(
   };
 
   return {
+    enabled: () => enabled,
+    setEnabled(on) {
+      if (on === enabled) return;
+      enabled = on;
+      try {
+        storage.setItem(HISTORY_ENABLED_STORAGE_KEY, String(on));
+      } catch {
+        // Storage can be full or unavailable. Playback still works.
+      }
+      if (!on) commit([]);
+      else for (const listener of listeners) listener();
+    },
     list: () => entries,
     get: (id) => entries.find((entry) => entry.id === id) ?? null,
     record(item, now = Date.now()) {
-      if (!item.id || !item.path) return;
+      if (!enabled || !item.id || !item.path) return;
       const previous = entries.find((entry) => entry.id === item.id);
       const entry: HistoryEntry = {
         id: item.id,
@@ -69,6 +92,7 @@ export function createHistoryStore(
       commit([entry, ...entries.filter((other) => other.id !== item.id)]);
     },
     progress(id, position, duration, now = Date.now()) {
+      if (!enabled) return;
       const previous = entries.find((entry) => entry.id === id);
       if (!previous) return;
       const next: HistoryEntry = {
@@ -91,6 +115,7 @@ export function createHistoryStore(
       commit(entries.filter((entry) => entry.id !== id));
     },
     restore(entry) {
+      if (!enabled) return;
       const clean = sanitize(entry);
       if (!clean) return;
       commit([clean, ...entries.filter((other) => other.id !== clean.id)]);
@@ -103,6 +128,14 @@ export function createHistoryStore(
       return () => listeners.delete(listener);
     },
   };
+}
+
+function readEnabled(storage: Pick<Storage, "getItem">): boolean {
+  try {
+    return storage.getItem(HISTORY_ENABLED_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
 }
 
 /**

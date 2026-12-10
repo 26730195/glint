@@ -12,7 +12,7 @@ Glint does not send your name, your files, your history, or your settings. GitHu
 
 If a new version is available, Glint offers it in the app. The installer is downloaded from GitHub Releases only after you choose **Update**. That download is also checked against Glint's release signing key, and a file that does not match is refused.
 
-There is currently no setting to turn the automatic update check off.
+Automatic checks can be turned off in **View → Automatic update checks**. Manual checks from **Help → Check for updates…** remain available.
 
 Glint does not contact any other internet service while you watch videos. Playback uses a local server on `127.0.0.1` only. The bundled FFmpeg tools are built with networking disabled and run as local helper programs.
 

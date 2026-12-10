@@ -41,6 +41,7 @@ export async function start(root: HTMLElement): Promise<void> {
   const backend = createBackend();
   const store = createResumeStore(localStorage);
   const history = createHistoryStore(localStorage);
+  const autoCheck = dailyCheckGate(localStorage);
   const tags = createTagStore(localStorage);
   // The file in the player, for "Edit tags…" there. Null for a browser blob.
   let playing: { path: string; filename: string } | null = null;
@@ -96,6 +97,10 @@ export async function start(root: HTMLElement): Promise<void> {
       showHome();
       home.confirmClearHistory();
     },
+    historyEnabled: () => history.enabled(),
+    setHistoryEnabled: (on) => history.setEnabled(on),
+    autoCheckEnabled: selfUpdate ? () => autoCheck.enabled() : undefined,
+    setAutoCheckEnabled: selfUpdate ? (on) => autoCheck.setEnabled(on) : undefined,
     checkForUpdates: selfUpdate ? () => void updates?.check(true) : undefined,
     starOnGitHub: () => star.openFromMenu(),
     editTags: () => {
@@ -126,7 +131,7 @@ export async function start(root: HTMLElement): Promise<void> {
     ? new UpdateController(selfUpdate ? desktop.desktopUpdater : storeUpdater, {
         currentVersion: APP_VERSION,
         // The GitHub build checks by itself at most once a day (local date).
-        autoCheckGate: dailyCheckGate(localStorage),
+        autoCheckGate: autoCheck,
         render: (state) => {
           updateToast.render(state);
           updateShown = state.kind !== "idle";

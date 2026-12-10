@@ -1,15 +1,18 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialState, type PlayerState } from "../src/player/state";
 import { PlayerView, type ViewActions } from "../src/ui/view";
 
-function makeView(): { root: HTMLElement; view: PlayerView } {
+function makeView(actions: Partial<ViewActions> = {}): { root: HTMLElement; view: PlayerView } {
   const root = document.createElement("div");
   document.body.append(root);
-  const actions = new Proxy({} as ViewActions, { get: () => () => {} });
-  return { root, view: new PlayerView(root, actions, false) };
+  const actionProxy = new Proxy(actions as ViewActions, {
+    get: (target, key) =>
+      key in target ? Reflect.get(target, key) : key === "historyEnabled" ? () => true : () => {},
+  });
+  return { root, view: new PlayerView(root, actionProxy, false) };
 }
 
 function ready(patch: Partial<PlayerState> = {}): PlayerState {
@@ -86,6 +89,64 @@ describe("control glyphs", () => {
     expect(root.querySelector(".feedback-bubble")!.classList.contains("is-bezel")).toBe(true);
     view.flash({ kind: "seek", direction: 1, label: "5 seconds" });
     expect(root.querySelector(".feedback-bubble")!.classList.contains("is-bezel")).toBe(false);
+  });
+});
+
+describe("View menu", () => {
+  it("exposes the watch-history state and toggles it", () => {
+    let enabled = true;
+    const setHistoryEnabled = vi.fn((on: boolean) => {
+      enabled = on;
+    });
+    const { root } = makeView({
+      historyEnabled: () => enabled,
+      setHistoryEnabled,
+    });
+    const viewButton = [...root.querySelectorAll<HTMLButtonElement>(".menu-btn")].find(
+      (button) => button.textContent === "View",
+    )!;
+
+    viewButton.click();
+    const toggle = root.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!;
+    expect(toggle.textContent).toBe("Watch history (On)");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    toggle.click();
+    expect(setHistoryEnabled).toHaveBeenCalledWith(false);
+
+    viewButton.click();
+    const offToggle = root.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!;
+    expect(offToggle.textContent).toBe("Watch history (Off)");
+    expect(offToggle.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("shows and toggles automatic update checks when available", () => {
+    let enabled = true;
+    const setAutoCheckEnabled = vi.fn((on: boolean) => {
+      enabled = on;
+    });
+    const { root } = makeView({
+      autoCheckEnabled: () => enabled,
+      setAutoCheckEnabled,
+    });
+    const viewButton = [...root.querySelectorAll<HTMLButtonElement>(".menu-btn")].find(
+      (button) => button.textContent === "View",
+    )!;
+
+    viewButton.click();
+    const toggle = [...root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(
+      (button) => button.textContent?.startsWith("Automatic update checks"),
+    )!;
+    expect(toggle.textContent).toBe("Automatic update checks (On)");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    toggle.click();
+    expect(setAutoCheckEnabled).toHaveBeenCalledWith(false);
+
+    viewButton.click();
+    const offToggle = [
+      ...root.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]'),
+    ].find((button) => button.textContent?.startsWith("Automatic update checks"))!;
+    expect(offToggle.textContent).toBe("Automatic update checks (Off)");
+    expect(offToggle.getAttribute("aria-checked")).toBe("false");
   });
 });
 

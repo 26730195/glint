@@ -52,7 +52,10 @@ export class UpdateController {
   /** Schedules the silent startup check, unless one already ran today. */
   scheduleAutoCheck(delayMs = AUTO_CHECK_DELAY_MS): void {
     if (this.options.autoCheckGate && !this.options.autoCheckGate.due()) return;
-    this.setTimer(() => void this.check(false), delayMs);
+    this.setTimer(() => {
+      if (this.options.autoCheckGate && !this.options.autoCheckGate.enabled()) return;
+      void this.check(false);
+    }, delayMs);
   }
 
   async check(manual: boolean): Promise<void> {

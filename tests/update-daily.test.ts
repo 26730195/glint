@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { UpdateController } from "../src/update/controller";
-import { DAILY_CHECK_KEY, dailyCheckGate, localDay } from "../src/update/daily";
+import {
+  AUTO_CHECK_ENABLED_KEY,
+  DAILY_CHECK_KEY,
+  dailyCheckGate,
+  localDay,
+} from "../src/update/daily";
 import type { UpdaterApi } from "../src/update/model";
 import { memoryStorage } from "../src/player/resume-store";
 
@@ -119,5 +124,35 @@ describe("daily update check", () => {
     controller.scheduleAutoCheck();
     await runTimers();
     expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it("persists disabling automatic checks and leaves manual checks available", async () => {
+    const storage = memoryStorage();
+    const now = () => new Date(2026, 11, 1, 9);
+    const check = vi.fn(async () => null);
+    const first = setup(check, storage, now);
+    const gate = dailyCheckGate(storage, now);
+    gate.setEnabled(false);
+
+    first.controller.scheduleAutoCheck();
+    await first.runTimers();
+    expect(check).not.toHaveBeenCalled();
+    expect(storage.getItem(AUTO_CHECK_ENABLED_KEY)).toBe("false");
+    expect(dailyCheckGate(storage, now).enabled()).toBe(false);
+
+    await first.controller.check(true);
+    expect(check).toHaveBeenCalledOnce();
+  });
+
+  it("cancels a scheduled automatic check if disabled before it runs", async () => {
+    const storage = memoryStorage();
+    const now = () => new Date(2026, 11, 1, 9);
+    const check = vi.fn(async () => null);
+    const first = setup(check, storage, now);
+    first.controller.scheduleAutoCheck();
+    dailyCheckGate(storage, now).setEnabled(false);
+
+    await first.runTimers();
+    expect(check).not.toHaveBeenCalled();
   });
 });

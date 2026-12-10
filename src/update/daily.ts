@@ -8,9 +8,13 @@
 
 /** localStorage key holding the last automatic check, as "YYYY-MM-DD". */
 export const DAILY_CHECK_KEY = "glint.update.lastAutoCheck.v1";
+/** localStorage key controlling automatic update checks. */
+export const AUTO_CHECK_ENABLED_KEY = "glint.update.autoCheckEnabled.v1";
 
 /** Decides whether the startup check may run, and records one that did. */
 export interface AutoCheckGate {
+  enabled(): boolean;
+  setEnabled(on: boolean): void;
   due(): boolean;
   done(): void;
 }
@@ -31,7 +35,22 @@ export function dailyCheckGate(
   now: () => Date = () => new Date(),
 ): AutoCheckGate {
   return {
+    enabled() {
+      try {
+        return storage.getItem(AUTO_CHECK_ENABLED_KEY) !== "false";
+      } catch {
+        return true;
+      }
+    },
+    setEnabled(on) {
+      try {
+        storage.setItem(AUTO_CHECK_ENABLED_KEY, String(on));
+      } catch {
+        // Storage can be unavailable; automatic checks stay enabled by default.
+      }
+    },
     due() {
+      if (!this.enabled()) return false;
       try {
         return storage.getItem(DAILY_CHECK_KEY) !== localDay(now());
       } catch {
