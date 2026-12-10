@@ -50,6 +50,10 @@ export interface ViewActions {
   refreshHome?(): void;
   addFolder(): void;
   clearHistory(): void;
+  historyEnabled(): boolean;
+  setHistoryEnabled(on: boolean): void;
+  autoCheckEnabled?(): boolean;
+  setAutoCheckEnabled?(on: boolean): void;
   /** Absent in the Microsoft Store build, which the Store updates. */
   checkForUpdates?(): void;
   starOnGitHub(): void;
@@ -1203,6 +1207,8 @@ export class PlayerView {
         ),
       );
     } else if (this.menuName === "view") {
+      const historyEnabled = this.actions.historyEnabled();
+      const autoCheckEnabled = this.actions.autoCheckEnabled?.();
       this.menu.append(
         menuItem(
           "Home",
@@ -1223,6 +1229,24 @@ export class PlayerView {
           this.homeActive,
         ),
         separator(),
+        menuItem(
+          `Watch history (${historyEnabled ? "On" : "Off"})`,
+          "",
+          run(() => this.actions.setHistoryEnabled(!historyEnabled)),
+          false,
+          historyEnabled,
+        ),
+        ...(autoCheckEnabled == null
+          ? []
+          : [
+              menuItem(
+                `Automatic update checks (${autoCheckEnabled ? "On" : "Off"})`,
+                "",
+                run(() => this.actions.setAutoCheckEnabled?.(!autoCheckEnabled)),
+                false,
+                autoCheckEnabled,
+              ),
+            ]),
         menuItem(
           "Clear watch history…",
           "",
@@ -1743,11 +1767,16 @@ function menuItem(
   kbd: string,
   onClick: () => void,
   disabled = false,
+  checked?: boolean,
 ): HTMLButtonElement {
   const node = document.createElement("button");
   node.type = "button";
   node.className = "menu-item";
   node.disabled = disabled;
+  if (checked != null) {
+    node.setAttribute("role", "menuitemcheckbox");
+    node.setAttribute("aria-checked", String(checked));
+  }
   const text = document.createElement("span");
   text.textContent = label;
   node.append(text);

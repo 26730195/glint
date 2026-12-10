@@ -54,7 +54,7 @@ Open a video and the same control bar, shortcuts, and animations you already kno
 - **One window.** Opening another file from Explorer sends it to the Glint window that is already open.
 - **Tags.** Tag your videos (Trip, Family, Snowboarding…) from the right-click menu, with suggestions from the file name, then filter Home by a tag or find videos by tag in search.
 - **Private.** History, tags, thumbnails, and settings stay on your PC. **View → Clear watch history** removes the history.
-- **Automatic updates.** From 0.1.6 on, Glint checks for a new version when it starts and offers to install it in one click. **Help → Check for updates…** checks right away.
+- **Automatic updates.** Glint checks for a new version at startup and offers to install it in one click. Turn automatic checks off in **View → Automatic update checks**; **Help → Check for updates…** still checks right away.
 - **Animations always on.** The play/pause animations still run when Windows **Animation effects** is turned off.
 
 ![Glint playing a video, with chapters, captions, and the control bar](docs/screenshot.png)
@@ -363,7 +363,7 @@ File menu, drag-and-drop, Explorer / CLI
 - **Single instance.** `tauri-plugin-single-instance` forwards files from a second launch to the open window.
 - **Saved state.** `localStorage` key `glint.player.v1`, keyed by the file's full path. Data from the old `lumen.player.v1` key is migrated on startup. Watch history is `glint.history.v1`, and tags are `glint.tags.v1` (kept separate so clearing history leaves them alone).
 - **Home screen.** Rust keeps the folder list in `library.json` in the app config folder and scans folders on a background thread (one level deep, at most 400 videos per folder, hidden and system files skipped). Thumbnails are grabbed in the webview by drawing a hidden `<video>` to a canvas, then saved by Rust as JPEGs in the app cache folder, keyed by the file's path, size, and modified time, so an edited file gets a new thumbnail.
-- **Updates.** `tauri-plugin-updater`, driven from Rust (`updates.rs`). A few seconds after startup the app reads `latest.json` from the latest GitHub release. If it lists a newer version, a card offers it; **Update** downloads the installer, checks its signature against the public key in `tauri.conf.json`, and runs it in passive mode, which restarts Glint. Failed or offline checks show nothing. To test against another server, set `GLINT_UPDATE_ENDPOINT` to an `https` URL of a `latest.json`. The signature check still applies.
+- **Updates.** `tauri-plugin-updater`, driven from Rust (`updates.rs`). A few seconds after startup the app reads `latest.json` from the latest GitHub release (unless automatic checks are off in the View menu). If it lists a newer version, a card offers it; **Update** downloads the installer, checks its signature against the public key in `tauri.conf.json`, and runs it in passive mode, which restarts Glint. Failed or offline checks show nothing. To test against another server, set `GLINT_UPDATE_ENDPOINT` to an `https` URL of a `latest.json`. The signature check still applies.
 - **Autoplay.** WebView2 starts with `--autoplay-policy=no-user-gesture-required`, so a file opened from Explorer plays right away.
 
 ### Changing the app icon

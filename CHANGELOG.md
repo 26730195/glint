@@ -4,6 +4,11 @@ All notable changes to Glint are listed here. The format is based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Watch history control.** Turn off watch-history recording from **View**; turning it off clears the saved history while leaving resume positions intact.
+- **Automatic update setting.** Turn off startup update checks in **View**; manual checks from **Help** remain available.
+
 ## [0.2.5] - 2026-12-06
 
 ### Added

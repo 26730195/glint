@@ -3,6 +3,7 @@ import { badgeTime, extensionLabel, fileSize, relativeTime, titleOf } from "../s
 import {
   basename,
   createHistoryStore,
+  HISTORY_ENABLED_STORAGE_KEY,
   HISTORY_STORAGE_KEY,
   MAX_HISTORY,
   parentName,
@@ -74,6 +75,43 @@ describe("watch history", () => {
     store.restore(removed);
     expect(store.list().map((e) => e.id)).toEqual(["/v/2.mp4", "/v/1.mp4"]);
     store.clear();
+    expect(store.list()).toEqual([]);
+    expect(storage.data.has(HISTORY_STORAGE_KEY)).toBe(false);
+  });
+
+  it("clears history and stops writes when disabled, persisting the choice", () => {
+    const storage = memoryStorage();
+    const store = createHistoryStore(storage);
+    store.record(item(1), 1000);
+    const removed = store.get("/v/1.mp4")!;
+
+    store.setEnabled(false);
+    store.record(item(2), 2000);
+    store.progress("/v/1.mp4", 20, 100, 3000);
+    store.restore(removed);
+
+    expect(store.enabled()).toBe(false);
+    expect(store.list()).toEqual([]);
+    expect(storage.data.has(HISTORY_STORAGE_KEY)).toBe(false);
+    expect(storage.data.get(HISTORY_ENABLED_STORAGE_KEY)).toBe("false");
+    const restarted = createHistoryStore(storage);
+    expect(restarted.enabled()).toBe(false);
+    expect(restarted.list()).toEqual([]);
+
+    restarted.setEnabled(true);
+    restarted.record(item(2), 4000);
+    expect(restarted.enabled()).toBe(true);
+    expect(restarted.list().map((entry) => entry.id)).toEqual(["/v/2.mp4"]);
+  });
+
+  it("removes stale history on startup when recording is disabled", () => {
+    const storage = memoryStorage({
+      [HISTORY_ENABLED_STORAGE_KEY]: "false",
+      [HISTORY_STORAGE_KEY]: JSON.stringify([
+        { ...item(1), position: 0, duration: 0, watchedAt: 1 },
+      ]),
+    });
+    const store = createHistoryStore(storage);
     expect(store.list()).toEqual([]);
     expect(storage.data.has(HISTORY_STORAGE_KEY)).toBe(false);
   });
